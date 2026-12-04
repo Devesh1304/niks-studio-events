@@ -13,6 +13,8 @@ const liveSite = 'https://niksevents.in/';
 await mkdir(www, { recursive: true });
 
 let html = await readFile(join(siteRoot, 'index.html'), 'utf8');
+// The app does not use website analytics, so the GA4 tag is removed from the app copy
+html = html.replace(/<!-- Google Analytics \(GA4\) -->[\s\S]*?gtag\('config', 'G-CEZW3KMDD9'\);\s*<\/script>/, '');
 html = html
   .replaceAll('src="Videos/', `src="${liveSite}Videos/`)
   .replaceAll('src="Golden_anniversary.mp4"', `src="${liveSite}Golden_anniversary.mp4"`);
