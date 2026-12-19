@@ -1168,27 +1168,27 @@
         <div class="bf-grid">
           <label class="bf-field">
             <span>Your Name *</span>
-            <input name="entry.1759980100" type="text" required placeholder="Full name">
+            <input name="name" type="text" required placeholder="Full name">
           </label>
           <label class="bf-field">
             <span>Contact Number *</span>
-            <input name="entry.1362465109" type="tel" required placeholder="10-digit mobile number">
+            <input name="contact_number" type="tel" required placeholder="10-digit mobile number">
           </label>
           <label class="bf-field">
             <span>Event Date *</span>
-            <input id="bfDate" type="date" required>
+            <input id="bfDate" name="date" type="date" required>
           </label>
           <label class="bf-field">
             <span>Event Time *</span>
-            <input id="bfTime" type="time" required>
+            <input id="bfTime" name="time" type="time" required>
           </label>
           <label class="bf-field bf-wide">
             <span>Event Location *</span>
-            <input name="entry.1770269136" type="text" required placeholder="Venue / address">
+            <input name="location" type="text" required placeholder="Venue / address">
           </label>
           <label class="bf-field">
             <span>Event Type *</span>
-            <select name="entry.1477365566" required>
+            <select name="event_type" required>
               <option value="">Select event type</option>
               <option>Marriage</option>
               <option>Function</option>
@@ -1198,7 +1198,7 @@
           </label>
           <label class="bf-field">
             <span>LED Screen Size</span>
-            <select name="entry.209582734">
+            <select name="led_screen">
               <option value="">Select size (optional)</option>
               <option>8 x 12</option>
               <option>10 x 20</option>
@@ -1213,7 +1213,7 @@
           </label>
           <label class="bf-field">
             <span>Live Setup Camera</span>
-            <select name="entry.1092699444">
+            <select name="live_setup_camera">
               <option value="">Select setup (optional)</option>
               <option>Live Streaming</option>
               <option>1 Camera live</option>
@@ -1225,7 +1225,7 @@
           </label>
           <label class="bf-field">
             <span>Photography *</span>
-            <select name="entry.1799507311" required>
+            <select name="photography" required>
               <option value="">Select photography option</option>
               <option>1 camera</option>
               <option>2 camera</option>
@@ -1233,7 +1233,7 @@
           </label>
           <label class="bf-field">
             <span>Videography</span>
-            <select name="entry.1916185115">
+            <select name="videography">
               <option value="">Select videography option (optional)</option>
               <option value="1  camera">1  camera</option>
               <option value="2 camera">2 camera</option>
@@ -1243,8 +1243,8 @@
 
         <fieldset class="bf-req">
           <legend>What do you need? *</legend>
-          <label><input type="checkbox" name="entry.2032324161" value="LED SCREEN"> LED Screen</label>
-          <label><input type="checkbox" name="entry.2032324161" value="TRUSS AND LIGHTING"> Truss &amp; Lighting</label>
+          <label><input type="checkbox" name="requirement" value="LED SCREEN"> LED Screen</label>
+          <label><input type="checkbox" name="requirement" value="TRUSS AND LIGHTING"> Truss &amp; Lighting</label>
         </fieldset>
 
         <p class="bf-error" id="bfError" hidden></p>
@@ -1516,8 +1516,8 @@
     const statsSection = document.querySelector('.stats');
     if (statsSection) statsObserver.observe(statsSection);
 
-    // Booking form: checks the fields, then sends the answers to the Google Form
-    const BOOKING_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScRjtVKLI8f-wLFhoxh_xtGatoJtW0zoP_hIsXnSiK6MTp-Vw/formResponse';
+    // Booking form: checks the fields, then sends JSON to the 24x7 Marketing CRM
+    const BOOKING_URL = 'https://crm.247marketing.in/api/v1/forms/98b10665-1d4a-4efa-ac53-061262c0658f/submit';
     const bookingForm = document.getElementById('bookingForm');
 
     bookingForm.addEventListener('submit', async (e) => {
@@ -1540,73 +1540,46 @@
           : 'Please tick LED Screen and/or Truss & Lighting.';
         errorBox.hidden = false;
         if (!needChecked) bookingForm.querySelector('.bf-req').classList.add('invalid');
-        // Bring the message into view so the visitor can see what is missing
         errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
 
-      // Build the answers exactly as the Google Form expects them
-      const data = new FormData();
-      bookingForm.querySelectorAll('input[name]:not([type="checkbox"]), select[name]').forEach(el => {
-        if (el.value.trim()) data.append(el.name, el.value.trim());
-      });
-      bookingForm.querySelectorAll('input[type="checkbox"]:checked').forEach(c => data.append(c.name, c.value));
+      // Build the JSON payload the CRM expects
+      const payload = {
+        name: '',
+        contact_number: '',
+        date: '',
+        time: '',
+        location: '',
+        event_type: '',
+        led_screen: '',
+        live_setup_camera: '',
+        photography: '',
+        videography: '',
+        requirement: []
+      };
 
-      // Date and time are split into parts in the Google Form
-      const [year, month, day] = document.getElementById('bfDate').value.split('-');
-      data.append('entry.746304710_year', year);
-      data.append('entry.746304710_month', parseInt(month, 10));
-      data.append('entry.746304710_day', parseInt(day, 10));
-      const [hour, minute] = document.getElementById('bfTime').value.split(':');
-      data.append('entry.59280188_hour', parseInt(hour, 10));
-      data.append('entry.59280188_minute', parseInt(minute, 10));
+      bookingForm.querySelectorAll('input[name]:not([type="checkbox"]), select[name]').forEach(el => {
+        if (el.name in payload) payload[el.name] = el.value.trim();
+      });
+
+      payload.requirement = [...bookingForm.querySelectorAll('input[type="checkbox"][name="requirement"]:checked')]
+        .map(c => c.value);
 
       submitBtn.disabled = true;
       submitBtn.textContent = 'Sending…';
       try {
-        // no-cors: Google does not allow reading the reply, but the answers are saved
-        // Send as a normal form post into a hidden frame, the same way Google's own forms submit
-        let frame = document.getElementById('bfFrame');
-        if (!frame) {
-          frame = document.createElement('iframe');
-          frame.id = 'bfFrame';
-          frame.name = 'bfFrame';
-          frame.hidden = true;
-          document.body.appendChild(frame);
-        }
-        const postForm = document.createElement('form');
-        postForm.method = 'POST';
-        postForm.action = BOOKING_URL;
-        postForm.target = 'bfFrame';
-        postForm.hidden = true;
-        for (const [name, value] of new URLSearchParams(data)) {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = name;
-          input.value = value;
-          postForm.appendChild(input);
-        }
-        document.body.appendChild(postForm);
-        // Show the thank-you only once Google has answered the request in the hidden frame.
-        // The page cannot read Google's status code, so a reply that is not 200 cannot be
-        // told apart here; if the reply never arrives, the visitor sees a message instead.
-        const showThanks = () => {
-          clearTimeout(timeout);
-          frame.removeEventListener('load', showThanks);
-          bookingForm.hidden = true;
-          document.getElementById('bfThanks').hidden = false;
-          document.getElementById('bfThanks').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        };
-        const timeout = setTimeout(() => {
-          frame.removeEventListener('load', showThanks);
-          errorBox.textContent = 'We could not confirm your request. Please try again or contact us on WhatsApp.';
-          errorBox.hidden = false;
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Send Booking Request';
-        }, 20000);
-        frame.addEventListener('load', showThanks);
-        postForm.submit();
-        setTimeout(() => postForm.remove(), 2000);
+        const res = await fetch(BOOKING_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': '*/*' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) throw new Error('Server responded with status ' + res.status);
+
+        bookingForm.hidden = true;
+        document.getElementById('bfThanks').hidden = false;
+        document.getElementById('bfThanks').scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) {
         errorBox.textContent = 'Could not send your request. Please try again or contact us on WhatsApp.';
         errorBox.hidden = false;
