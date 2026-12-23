@@ -1248,7 +1248,7 @@
         </div>
 
         <fieldset class="bf-req">
-          <legend>What do you need? *</legend>
+          <legend>What do you need?</legend>
           <label><input type="checkbox" name="requirement" value="LED SCREEN"> LED Screen</label>
           <label><input type="checkbox" name="requirement" value="TRUSS AND LIGHTING"> Truss &amp; Lighting</label>
         </fieldset>
@@ -1539,14 +1539,9 @@
       bookingForm.querySelectorAll('[required]').forEach(el => {
         if (!el.value.trim()) { el.classList.add('invalid'); missing = true; }
       });
-      const needChecked = [...bookingForm.querySelectorAll('input[type="checkbox"]')].some(c => c.checked);
-
-      if (missing || !needChecked) {
-        errorBox.textContent = missing
-          ? 'Please fill in all the required fields marked *.'
-          : 'Please tick LED Screen and/or Truss & Lighting.';
+      if (missing) {
+        errorBox.textContent = 'Please fill in all the required fields marked *.';
         errorBox.hidden = false;
-        if (!needChecked) bookingForm.querySelector('.bf-req').classList.add('invalid');
         errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
